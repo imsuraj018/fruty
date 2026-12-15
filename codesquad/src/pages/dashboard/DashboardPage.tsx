@@ -1,136 +1,198 @@
 
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
-  Code2,
   Trophy,
   Users,
   Target,
-  Flame,
+  CalendarDays,
+  Loader2,
+  RefreshCw,
   ArrowUpRight,
   Clock,
-  CalendarDays,
   CheckCircle2,
-  TrendingUp,
+  AlertCircle,
+  Zap,
 } from 'lucide-react'
 
+import { useAuth } from '../../contexts/AuthContext'
+import { supabase } from '../../lib/supabase'
+
 import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from 'recharts'
+  getDashboardData,
+  type DashboardData,
+} from '../../lib/dashboardService'
 
-const weeklyActivity = [
-  { day: 'Mon', solved: 3 },
-  { day: 'Tue', solved: 5 },
-  { day: 'Wed', solved: 2 },
-  { day: 'Thu', solved: 7 },
-  { day: 'Fri', solved: 4 },
-  { day: 'Sat', solved: 8 },
-  { day: 'Sun', solved: 6 },
-]
+import {
+  getWeeklyActivity,
+  type WeeklyActivity,
+} from '../../lib/dashboardActivityService'
 
-const challenges = [
-  {
-    title: 'Array Master Challenge',
-    category: 'Arrays',
-    difficulty: 'Easy',
-    participants: 124,
-    deadline: '2 days left',
-    color: 'green',
-  },
-  {
-    title: 'Dynamic Programming Sprint',
-    category: 'Dynamic Programming',
-    difficulty: 'Hard',
-    participants: 86,
-    deadline: '4 days left',
-    color: 'red',
-  },
-  {
-    title: 'String Algorithms Battle',
-    category: 'Strings',
-    difficulty: 'Medium',
-    participants: 102,
-    deadline: '5 days left',
-    color: 'yellow',
-  },
-]
+import DashboardStatCard from '../../components/dashboard/DashboardStatCard'
+import DashboardQuickActions from '../../components/dashboard/DashboardQuickActions'
+import DashboardProgress from '../../components/dashboard/DashboardProgress'
+import DashboardRecentActivity from '../../components/dashboard/DashboardRecentActivity'
+import DashboardWeeklyActivity from '../../components/dashboard/DashboardWeeklyActivity'
 
-const leaderboard = [
-  { rank: 1, name: 'Alex Morgan', username: '@alexm', points: 2450 },
-  { rank: 2, name: 'Sarah Chen', username: '@sarahc', points: 2180 },
-  { rank: 3, name: 'David Kim', username: '@davidk', points: 1960 },
-  { rank: 4, name: 'Jordan Lee', username: '@jordanl', points: 1840 },
-]
+interface Challenge {
+  id: string
+  title: string
+  category: string | null
+  difficulty: string
+  points: number
+  end_at: string | null
+}
 
-const activities = [
-  {
-    title: 'New challenge available',
-    description: 'Array Master Challenge is now open.',
-    time: '20 minutes ago',
-    icon: Code2,
-  },
-  {
-    title: 'Leaderboard updated',
-    description: 'Sarah Chen moved up to second place.',
-    time: '2 hours ago',
-    icon: Trophy,
-  },
-  {
-    title: 'Team activity',
-    description: 'Your team completed 12 problems this week.',
-    time: 'Yesterday',
-    icon: Users,
-  },
-]
+export default function DashboardPage() {
+  const { user } = useAuth()
 
-const statCards = [
-  {
-    title: 'Problems Solved',
-    value: '128',
-    change: '+12 this week',
-    icon: Code2,
-    iconStyle: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400',
-  },
-  {
-    title: 'Global Rank',
-    value: '#42',
-    change: 'Top 10%',
-    icon: Trophy,
-    iconStyle: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400',
-  },
-  {
-    title: 'Active Teams',
-    value: '4',
-    change: '2 challenges active',
-    icon: Users,
-    iconStyle: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400',
-  },
-  {
-    title: 'Current Streak',
-    value: '7 Days',
-    change: 'Keep it going!',
-    icon: Flame,
-    iconStyle: 'bg-orange-100 text-orange-600 dark:bg-orange-500/15 dark:text-orange-400',
-  },
-]
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null)
+  const [weeklyActivity, setWeeklyActivity] = useState<WeeklyActivity[]>([])
+  const [challenges, setChallenges] = useState<Challenge[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-function DashboardPage() {
+  const loadDashboard = useCallback(async () => {
+    if (!user?.id) return
+
+    setLoading(true)
+    setError('')
+
+    try {
+      const [
+        dashboardData,
+        weeklyData,
+        challengeResult,
+      ] = await Promise.all([
+        getDashboardData(user.id),
+        getWeeklyActivity(user.id),
+
+        supabase
+          .from('challenges')
+          .select('id, title, category, difficulty, points, end_at')
+          .eq('is_active', true)
+          .order('created_at', { ascending: false })
+          .limit(3),
+      ])
+
+      if (challengeResult.error) {
+        throw challengeResult.error
+      }
+
+      setDashboard(dashboardData)
+      setWeeklyActivity(weeklyData)
+      setChallenges(challengeResult.data ?? [])
+    } catch (err) {
+      console.error('Dashboard loading error:', err)
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load dashboard data.'
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [user?.id])
+
+  useEffect(() => {
+    loadDashboard()
+  }, [loadDashboard])
+
+  const formatDeadline = (endAt: string | null) => {
+    if (!endAt) return 'No deadline'
+
+    const difference = new Date(endAt).getTime() - Date.now()
+
+    if (difference <= 0) return 'Deadline passed'
+
+    const days = Math.ceil(
+      difference / (1000 * 60 * 60 * 24)
+    )
+
+    return days === 1 ? '1 day left' : `${days} days left`
+  }
+
+  const getDifficultyStyle = (difficulty: string) => {
+    switch (difficulty.toLowerCase()) {
+      case 'easy':
+        return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+
+      case 'hard':
+        return 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+
+      default:
+        return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
+    }
+  }
+
+  if (loading && !dashboard) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <div className="text-center">
+          <Loader2
+            className="mx-auto animate-spin text-indigo-500"
+            size={36}
+          />
+
+          <p className="mt-3 text-sm text-slate-500">
+            Loading your dashboard...
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error && !dashboard) {
+    return (
+      <div className="mx-auto max-w-2xl rounded-2xl border border-red-200 bg-white p-8 text-center dark:border-red-900 dark:bg-slate-900">
+        <AlertCircle className="mx-auto text-red-500" size={36} />
+
+        <h2 className="mt-4 text-lg font-semibold text-slate-900 dark:text-white">
+          Unable to load dashboard
+        </h2>
+
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          {error}
+        </p>
+
+        <button
+          onClick={loadDashboard}
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+        >
+          <RefreshCw size={16} />
+          Try Again
+        </button>
+      </div>
+    )
+  }
+
+  const stats = dashboard?.stats
+
+  const today = new Date().toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const firstName =
+    user?.user_metadata?.full_name?.split(' ')[0] ||
+    user?.email?.split('@')[0] ||
+    'Developer'
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
 
-      {/* Welcome Section */}
+      {/* Welcome */}
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-sm font-medium text-indigo-600 dark:text-indigo-400">
-            Sunday, December 13, 2026
+            {today}
           </p>
 
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-            Dashboard Overview
+            Welcome back, {firstName}!
           </h1>
 
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -138,191 +200,181 @@ function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <CalendarDays size={18} className="text-indigo-500" />
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-            Weekly Overview
-          </span>
-        </div>
+        <button
+          onClick={loadDashboard}
+          disabled={loading}
+          className="flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:border-indigo-300 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+        >
+          <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+          Refresh Dashboard
+        </button>
       </section>
+
+      {error && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-900/20 dark:text-amber-300">
+          Some dashboard information could not be refreshed: {error}
+        </div>
+      )}
 
       {/* Statistics */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {statCards.map((stat) => {
-          const Icon = stat.icon
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <DashboardStatCard
+          title="Total Points"
+          value={stats?.totalPoints ?? 0}
+          description="Points earned from accepted submissions"
+          icon={Trophy}
+          iconColor="text-amber-500"
+        />
 
-          return (
-            <div
-              key={stat.title}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
-                  {stat.title}
-                </p>
+        <DashboardStatCard
+          title="Total Submissions"
+          value={stats?.totalSubmissions ?? 0}
+          description="All your submitted solutions"
+          icon={Zap}
+          iconColor="text-indigo-500"
+        />
 
-                <div className={`rounded-xl p-2.5 ${stat.iconStyle}`}>
-                  <Icon size={21} />
-                </div>
-              </div>
+        <DashboardStatCard
+          title="Accepted Submissions"
+          value={stats?.acceptedSubmissions ?? 0}
+          description="Successfully reviewed solutions"
+          icon={CheckCircle2}
+          iconColor="text-emerald-500"
+        />
 
-              <h2 className="mt-4 text-3xl font-bold text-slate-900 dark:text-white">
-                {stat.value}
-              </h2>
+        <DashboardStatCard
+          title="Pending Submissions"
+          value={stats?.pendingSubmissions ?? 0}
+          description="Solutions awaiting review"
+          icon={Clock}
+          iconColor="text-amber-500"
+        />
 
-              <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                {stat.change}
-              </p>
-            </div>
-          )
-        })}
+        <DashboardStatCard
+          title="Active Teams"
+          value={stats?.teamCount ?? 0}
+          description="Teams you are a member of"
+          icon={Users}
+          iconColor="text-blue-500"
+        />
+
+        <DashboardStatCard
+          title="Active Challenges"
+          value={stats?.activeChallenges ?? 0}
+          description="Currently available challenges"
+          icon={Target}
+          iconColor="text-purple-500"
+        />
       </section>
 
-      {/* Activity and Performance */}
+      {/* Quick Actions */}
+      <DashboardQuickActions />
+
+      {/* Weekly Activity and Progress */}
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Coding Activity
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Problems solved over the last seven days
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2 text-sm font-medium text-indigo-600 dark:text-indigo-400">
-              <TrendingUp size={17} />
-              35 Problems
-            </div>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={weeklyActivity}>
-                <defs>
-                  <linearGradient
-                    id="activityGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="5%"
-                      stopColor="#6366f1"
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="#6366f1"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#94a3b8"
-                  opacity={0.2}
-                />
-
-                <XAxis
-                  dataKey="day"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 12 }}
-                />
-
-                <YAxis
-                  allowDecimals={false}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fill: '#94a3b8', fontSize: 12 }}
-                />
-
-                <Tooltip />
-
-                <Area
-                  type="monotone"
-                  dataKey="solved"
-                  stroke="#6366f1"
-                  strokeWidth={3}
-                  fill="url(#activityGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="xl:col-span-2">
+          <DashboardWeeklyActivity activity={weeklyActivity} />
         </div>
 
-        {/* Weekly Goal */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center gap-2">
-            <Target size={20} className="text-indigo-500" />
-            <h2 className="font-semibold text-slate-900 dark:text-white">
-              Weekly Goal
-            </h2>
+        <DashboardProgress
+          totalSubmissions={stats?.totalSubmissions ?? 0}
+          acceptedSubmissions={stats?.acceptedSubmissions ?? 0}
+        />
+      </section>
+
+      {/* Coding Summary */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-2">
+          <Zap className="text-indigo-500" size={21} />
+
+          <h2 className="font-semibold text-slate-900 dark:text-white">
+            Your Coding Summary
+          </h2>
+        </div>
+
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
+          <div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Acceptance rate
+            </p>
+
+            <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+              {stats?.totalSubmissions
+                ? `${Math.round(
+                    (stats.acceptedSubmissions /
+                      stats.totalSubmissions) * 100
+                  )}%`
+                : '0%'}
+            </p>
           </div>
 
-          <p className="mt-6 text-4xl font-bold text-slate-900 dark:text-white">
-            35<span className="text-xl text-slate-400">/50</span>
-          </p>
+          <div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Total points
+            </p>
 
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            Problems solved this week
-          </p>
-
-          <div className="mt-6 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <div
-              className="h-full rounded-full bg-indigo-600"
-              style={{ width: '70%' }}
-            />
+            <p className="mt-2 text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+              {stats?.totalPoints ?? 0}
+            </p>
           </div>
 
-          <p className="mt-3 text-sm font-medium text-indigo-600 dark:text-indigo-400">
-            70% completed
-          </p>
+          <div>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Pending reviews
+            </p>
 
-          <div className="mt-8 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-500/10">
-            <div className="flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
-              <Flame size={18} />
-              <span className="text-sm font-semibold">
-                Great progress!
-              </span>
-            </div>
-
-            <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              Solve 15 more problems to achieve your weekly target.
+            <p className="mt-2 text-2xl font-bold text-amber-600">
+              {stats?.pendingSubmissions ?? 0}
             </p>
           </div>
         </div>
+
+        <Link
+          to="/submissions"
+          className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400 dark:hover:bg-indigo-500/20"
+        >
+          View My Submissions
+          <ArrowUpRight size={16} />
+        </Link>
       </section>
 
-      {/* Challenges and Leaderboard */}
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+      {/* Active Challenges */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-slate-900 dark:text-white">
+              Active Challenges
+            </h2>
 
-        {/* Challenges */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 xl:col-span-2">
-          <div className="mb-5 flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Active Challenges
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Put your coding skills to the test
-              </p>
-            </div>
-
-            <ArrowUpRight size={20} className="text-slate-400" />
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Put your coding skills to the test
+            </p>
           </div>
 
+          <Link
+            to="/challenges"
+            className="flex items-center gap-1 text-sm font-medium text-indigo-600 dark:text-indigo-400"
+          >
+            View All
+            <ArrowUpRight size={17} />
+          </Link>
+        </div>
+
+        {challenges.length === 0 ? (
+          <div className="py-10 text-center">
+            <Target className="mx-auto text-slate-400" size={32} />
+
+            <p className="mt-3 text-sm text-slate-500">
+              No active challenges available right now.
+            </p>
+          </div>
+        ) : (
           <div className="space-y-4">
-            {challenges.map((challenge) => (
-              <div
-                key={challenge.title}
-                className="rounded-xl border border-slate-200 p-4 transition hover:border-indigo-300 dark:border-slate-800 dark:hover:border-indigo-500/50"
+            {challenges.map(challenge => (
+              <Link
+                key={challenge.id}
+                to={`/challenges/${challenge.id}`}
+                className="block rounded-xl border border-slate-200 p-4 transition hover:border-indigo-300 dark:border-slate-800 dark:hover:border-indigo-500/50"
               >
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
@@ -331,21 +383,14 @@ function DashboardPage() {
                     </h3>
 
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {challenge.category}
+                      {challenge.category || 'General'}
                     </p>
                   </div>
 
                   <span
-                    className={`
-                      w-fit rounded-full px-3 py-1 text-xs font-semibold
-                      ${
-                        challenge.color === 'green'
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-                          : challenge.color === 'red'
-                            ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-400'
-                            : 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400'
-                      }
-                    `}
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${getDifficultyStyle(
+                      challenge.difficulty
+                    )}`}
                   >
                     {challenge.difficulty}
                   </span>
@@ -353,123 +398,31 @@ function DashboardPage() {
 
                 <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
                   <span className="flex items-center gap-1.5">
-                    <Users size={15} />
-                    {challenge.participants} participants
+                    <Trophy size={15} />
+                    {challenge.points} points
                   </span>
 
                   <span className="flex items-center gap-1.5">
                     <Clock size={15} />
-                    {challenge.deadline}
+                    {formatDeadline(challenge.end_at)}
                   </span>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
-        </div>
-
-        {/* Leaderboard */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Top Performers
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Global leaderboard
-              </p>
-            </div>
-
-            <Trophy size={20} className="text-amber-500" />
-          </div>
-
-          <div className="space-y-5">
-            {leaderboard.map((person) => (
-              <div
-                key={person.rank}
-                className="flex items-center gap-3"
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-sm font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                  {person.rank}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-slate-800 dark:text-white">
-                    {person.name}
-                  </p>
-
-                  <p className="text-xs text-slate-400">
-                    {person.username}
-                  </p>
-                </div>
-
-                <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                  {person.points.toLocaleString()}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 rounded-xl bg-slate-50 p-3 text-center dark:bg-slate-800/70">
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Your current rank
-            </p>
-            <p className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
-              #42
-            </p>
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Recent Activity */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-6">
-          <h2 className="font-semibold text-slate-900 dark:text-white">
-            Recent Activity
-          </h2>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Latest updates from your CodeSquad workspace
-          </p>
-        </div>
+      <DashboardRecentActivity
+        activities={dashboard?.recentActivity ?? []}
+      />
 
-        <div className="space-y-5">
-          {activities.map((activity) => {
-            const Icon = activity.icon
-
-            return (
-              <div
-                key={activity.title}
-                className="flex items-start gap-3"
-              >
-                <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-                  <Icon size={19} />
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-white">
-                    {activity.title}
-                  </p>
-
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    {activity.description}
-                  </p>
-
-                  <p className="mt-2 text-xs text-slate-400">
-                    {activity.time}
-                  </p>
-                </div>
-
-                <CheckCircle2
-                  size={17}
-                  className="shrink-0 text-emerald-500"
-                />
-              </div>
-            )
-          })}
-        </div>
+      <section className="flex items-center gap-2 text-xs text-slate-400">
+        <CalendarDays size={14} />
+        Dashboard information is based on your CodeSquad account data.
       </section>
 
     </div>
   )
 }
-
-export default DashboardPage

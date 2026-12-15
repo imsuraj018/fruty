@@ -1,29 +1,31 @@
 
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
-import ProtectedRoute from './components/auth/ProtectedRoute'
-import AppLayout from './layouts/AppLayout'
+import ProtectedRoute from "./components/auth/ProtectedRoute";
+import AppLayout from "./layouts/AppLayout";
 
-import LoginPage from './pages/auth/LoginPage'
-import RegisterPage from './pages/auth/RegisterPage'
+import LoginPage from "./pages/auth/LoginPage";
+import RegisterPage from "./pages/auth/RegisterPage";
 
-import DashboardPage from './pages/dashboard/DashboardPage'
-import ProfilePage from './pages/profile/ProfilePage'
+import DashboardPage from "./pages/dashboard/DashboardPage";
+import ProfilePage from "./pages/profile/ProfilePage";
 
-import TeamsPage from './pages/teams/TeamsPage'
-import TeamDetailsPage from './pages/teams/TeamDetailsPage'
+import TeamsPage from "./pages/teams/TeamsPage";
+import TeamDetailsPage from "./pages/teams/TeamDetailsPage";
 
-import ChallengesPage from './pages/challenges/ChallengesPage'
-import CreateChallengePage from './pages/challenges/CreateChallengePage'
-import ChallengeDetailsPage from './pages/challenges/ChallengeDetailsPage'
+import ChallengesPage from "./pages/challenges/ChallengesPage";
+import CreateChallengePage from "./pages/challenges/CreateChallengePage";
+import ChallengeDetailsPage from "./pages/challenges/ChallengeDetailsPage";
 
-import MySubmissionsPage from './pages/submissions/MySubmissionsPage'
+import MySubmissionsPage from "./pages/submissions/MySubmissionsPage";
 
-import LeaderboardPage from './pages/leaderboard/LeaderboardPage'
-import ScoreHistoryPage from './pages/leaderboard/ScoreHistoryPage'
+import LeaderboardPage from "./pages/leaderboard/LeaderboardPage";
+import ScoreHistoryPage from "./pages/leaderboard/ScoreHistoryPage";
 
-import CompetitionsPage from './pages/competitions/CompetitionsPage'
-import CompetitionLeaderboardPage from './pages/competitions/CompetitionLeaderboardPage'
+import CompetitionsPage from "./pages/competitions/CompetitionsPage";
+import CompetitionLeaderboardPage from "./pages/competitions/CompetitionLeaderboardPage";
+
+import CodeWorkspacePage from "./pages/editor/CodeWorkspacePage";
 
 function NotFoundPage() {
   return (
@@ -42,47 +44,41 @@ function NotFoundPage() {
         Back to dashboard
       </Link>
     </div>
-  )
+  );
 }
 
 export default function App() {
   return (
     <Routes>
-      {/* Public routes */}
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
 
-      {/* Protected application routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route path="/" element={<DashboardPage />} />
 
-          {/* Profile */}
           <Route path="/profile" element={<ProfilePage />} />
 
-          {/* Teams */}
           <Route path="/teams" element={<TeamsPage />} />
           <Route path="/teams/:teamId" element={<TeamDetailsPage />} />
 
-          {/* Challenges */}
           <Route path="/challenges" element={<ChallengesPage />} />
-          <Route
-            path="/challenges/create"
-            element={<CreateChallengePage />}
-          />
+          <Route path="/challenges/create" element={<CreateChallengePage />} />
           <Route
             path="/challenges/:challengeId"
             element={<ChallengeDetailsPage />}
           />
 
-          {/* Submissions */}
+          <Route
+            path="/editor/:challengeId"
+            element={<CodeWorkspacePage />}
+          />
+
           <Route path="/submissions" element={<MySubmissionsPage />} />
 
-          {/* Individual leaderboard */}
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/score-history" element={<ScoreHistoryPage />} />
 
-          {/* Team competitions */}
           <Route path="/competitions" element={<CompetitionsPage />} />
           <Route
             path="/competitions/:competitionId/leaderboard"
@@ -91,9 +87,8 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Not found */}
       <Route path="/404" element={<NotFoundPage />} />
       <Route path="*" element={<Navigate to="/404" replace />} />
     </Routes>
-  )
+  );
 }

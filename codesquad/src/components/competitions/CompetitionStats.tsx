@@ -3,7 +3,6 @@ import {
   Trophy,
   Users,
   CheckCircle2,
-  TrendingUp,
 } from 'lucide-react'
 
 import type {

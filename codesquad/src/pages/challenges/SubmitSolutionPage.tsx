@@ -18,14 +18,15 @@ import {
 
 import {
   createSubmission,
-  getMySubmissions,
-  type ChallengeSubmission,
+  getMyChallengeSubmissions,
+  type Submission,
+  type SubmissionStatus,
 } from '../../lib/submissionService'
 
-const statusStyles = {
+const statusStyles: Record<SubmissionStatus, string> = {
   pending:
     'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  approved:
+  accepted:
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   rejected:
     'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
@@ -36,7 +37,7 @@ export default function SubmitSolutionPage() {
   const navigate = useNavigate()
 
   const [challenge, setChallenge] = useState<Challenge | null>(null)
-  const [submissions, setSubmissions] = useState<ChallengeSubmission[]>([])
+  const [submissions, setSubmissions] = useState<Submission[]>([])
 
   const [solutionUrl, setSolutionUrl] = useState('')
   const [notes, setNotes] = useState('')
@@ -59,7 +60,7 @@ export default function SubmitSolutionPage() {
 
       const [challengeData, submissionData] = await Promise.all([
         getChallengeById(challengeId),
-        getMySubmissions(challengeId),
+        getMyChallengeSubmissions(challengeId),
       ])
 
       setChallenge(challengeData)
@@ -94,12 +95,16 @@ export default function SubmitSolutionPage() {
     try {
       parsedUrl = new URL(solutionUrl.trim())
     } catch {
-      setError('Enter a valid solution URL.')
+      setError('Enter a valid LeetCode submission URL.')
       return
     }
 
-    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-      setError('The solution URL must use HTTP or HTTPS.')
+    const isLeetCodeHost =
+      parsedUrl.hostname === 'leetcode.com' ||
+      parsedUrl.hostname.endsWith('.leetcode.com')
+
+    if (parsedUrl.protocol !== 'https:' || !isLeetCodeHost) {
+      setError('Enter a valid HTTPS URL from leetcode.com.')
       return
     }
 
@@ -108,15 +113,17 @@ export default function SubmitSolutionPage() {
 
       await createSubmission({
         challenge_id: challengeId,
-        solution_url: parsedUrl.toString(),
-        notes,
+        submission_url: parsedUrl.toString(),
+        notes: notes.trim(),
       })
 
       setSolutionUrl('')
       setNotes('')
       setSuccess('Your solution link has been submitted successfully.')
 
-      const updatedSubmissions = await getMySubmissions(challengeId)
+      const updatedSubmissions =
+        await getMyChallengeSubmissions(challengeId)
+
       setSubmissions(updatedSubmissions)
     } catch (err) {
       setError(
@@ -170,7 +177,6 @@ export default function SubmitSolutionPage() {
         Back to challenges
       </button>
 
-      {/* Challenge details */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-indigo-100 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
@@ -207,14 +213,13 @@ export default function SubmitSolutionPage() {
         </div>
       </section>
 
-      {/* Submission form */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">
           Submit your solution
         </h2>
 
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Paste your solution or submission link below.
+          Paste your LeetCode submission link below.
         </p>
 
         {error && (
@@ -248,7 +253,7 @@ export default function SubmitSolutionPage() {
               htmlFor="solutionUrl"
               className="text-sm font-semibold text-slate-700 dark:text-slate-200"
             >
-              Solution URL *
+              LeetCode submission URL *
             </label>
 
             <input
@@ -302,7 +307,6 @@ export default function SubmitSolutionPage() {
         </p>
       </section>
 
-      {/* Previous submissions */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div className="border-b border-slate-200 px-6 py-5 dark:border-slate-800">
           <h2 className="font-semibold text-slate-900 dark:text-white">
@@ -326,7 +330,7 @@ export default function SubmitSolutionPage() {
               >
                 <div className="min-w-0">
                   <a
-                    href={submission.solution_url}
+                    href={submission.submission_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex max-w-full items-center gap-2 break-all text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
@@ -337,7 +341,7 @@ export default function SubmitSolutionPage() {
 
                   <p className="mt-1 text-xs text-slate-400">
                     Submitted{' '}
-                    {new Date(submission.created_at).toLocaleString()}
+                    {new Date(submission.submitted_at).toLocaleString()}
                   </p>
 
                   {submission.notes && (
@@ -345,24 +349,26 @@ export default function SubmitSolutionPage() {
                       {submission.notes}
                     </p>
                   )}
+
+                  {submission.review_feedback && (
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                      Reviewer feedback: {submission.review_feedback}
+                    </p>
+                  )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center">
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${statusStyles[submission.status]}`}
                   >
                     {submission.status === 'pending' ? (
                       <Clock3 size={13} />
-                    ) : submission.status === 'approved' ? (
+                    ) : submission.status === 'accepted' ? (
                       <CheckCircle2 size={13} />
                     ) : (
                       <XCircle size={13} />
                     )}
                     {submission.status}
-                  </span>
-
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    {submission.awarded_points} pts
                   </span>
                 </div>
               </div>

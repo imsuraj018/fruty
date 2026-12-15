@@ -8,3 +8,16 @@ dist-ssr
 !.env.example
 *.log
 .DS_Store
+
+
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+backend/.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/

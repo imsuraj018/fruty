@@ -18,6 +18,7 @@ import CreateChallengePage from "./pages/challenges/CreateChallengePage";
 import ChallengeDetailsPage from "./pages/challenges/ChallengeDetailsPage";
 
 import MySubmissionsPage from "./pages/submissions/MySubmissionsPage";
+import CodeSubmissionHistoryPage from "./pages/submissions/CodeSubmissionHistoryPage";
 
 import LeaderboardPage from "./pages/leaderboard/LeaderboardPage";
 import ScoreHistoryPage from "./pages/leaderboard/ScoreHistoryPage";
@@ -75,6 +76,10 @@ export default function App() {
           />
 
           <Route path="/submissions" element={<MySubmissionsPage />} />
+          <Route
+            path="/code-submission-history"
+            element={<CodeSubmissionHistoryPage />}
+          />
 
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/score-history" element={<ScoreHistoryPage />} />

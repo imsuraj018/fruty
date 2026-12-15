@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 
 import { useAuth } from '../../contexts/AuthContext'
-import { supabase } from '../../lib/supabase'
 
 import {
   getDashboardData,
@@ -28,20 +27,16 @@ import {
   type WeeklyActivity,
 } from '../../lib/dashboardActivityService'
 
+import {
+  getActiveChallenges,
+  type Challenge,
+} from '../../lib/challengeService'
+
 import DashboardStatCard from '../../components/dashboard/DashboardStatCard'
 import DashboardQuickActions from '../../components/dashboard/DashboardQuickActions'
 import DashboardProgress from '../../components/dashboard/DashboardProgress'
 import DashboardRecentActivity from '../../components/dashboard/DashboardRecentActivity'
 import DashboardWeeklyActivity from '../../components/dashboard/DashboardWeeklyActivity'
-
-interface Challenge {
-  id: string
-  title: string
-  category: string | null
-  difficulty: string
-  points: number
-  end_at: string | null
-}
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -62,26 +57,16 @@ export default function DashboardPage() {
       const [
         dashboardData,
         weeklyData,
-        challengeResult,
+        challengeData,
       ] = await Promise.all([
         getDashboardData(user.id),
         getWeeklyActivity(user.id),
-
-        supabase
-          .from('challenges')
-          .select('id, title, category, difficulty, points, end_at')
-          .eq('is_active', true)
-          .order('created_at', { ascending: false })
-          .limit(3),
+        getActiveChallenges(),
       ])
-
-      if (challengeResult.error) {
-        throw challengeResult.error
-      }
 
       setDashboard(dashboardData)
       setWeeklyActivity(weeklyData)
-      setChallenges(challengeResult.data ?? [])
+      setChallenges(challengeData)
     } catch (err) {
       console.error('Dashboard loading error:', err)
 
@@ -181,6 +166,13 @@ export default function DashboardPage() {
     user?.email?.split('@')[0] ||
     'Developer'
 
+  const totalChallengePoints = challenges.reduce(
+    (total, challenge) => total + challenge.points,
+    0
+  )
+
+  const latestChallenges = challenges.slice(0, 3)
+
   return (
     <div className="mx-auto max-w-7xl space-y-8">
 
@@ -260,8 +252,8 @@ export default function DashboardPage() {
 
         <DashboardStatCard
           title="Active Challenges"
-          value={stats?.activeChallenges ?? 0}
-          description="Currently available challenges"
+          value={challenges.length}
+          description="Questions in the shared question bank"
           icon={Target}
           iconColor="text-purple-500"
         />
@@ -338,43 +330,74 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      {/* Active Challenges */}
+      {/* Active DSA Challenges */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-5 flex items-center justify-between gap-3">
+        <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <h2 className="font-semibold text-slate-900 dark:text-white">
-              Active Challenges
-            </h2>
+            <div className="flex items-center gap-2">
+              <Target className="text-indigo-500" size={21} />
+
+              <h2 className="font-semibold text-slate-900 dark:text-white">
+                DSA Question Bank
+              </h2>
+            </div>
 
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Put your coding skills to the test
+              Practice problems and improve your problem-solving skills.
             </p>
           </div>
 
           <Link
             to="/challenges"
-            className="flex items-center gap-1 text-sm font-medium text-indigo-600 dark:text-indigo-400"
+            className="flex items-center gap-1 self-start text-sm font-medium text-indigo-600 dark:text-indigo-400"
           >
-            View All
+            View All Challenges
             <ArrowUpRight size={17} />
           </Link>
+        </div>
+
+        {/* Challenge Summary */}
+        <div className="mb-5 grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-indigo-50 p-4 dark:bg-indigo-500/10">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Available Questions
+            </p>
+
+            <p className="mt-1 text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+              {challenges.length}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-amber-50 p-4 dark:bg-amber-500/10">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Total Available Points
+            </p>
+
+            <p className="mt-1 text-2xl font-bold text-amber-600 dark:text-amber-400">
+              {totalChallengePoints}
+            </p>
+          </div>
         </div>
 
         {challenges.length === 0 ? (
           <div className="py-10 text-center">
             <Target className="mx-auto text-slate-400" size={32} />
 
-            <p className="mt-3 text-sm text-slate-500">
-              No active challenges available right now.
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+              No active questions are available right now.
+            </p>
+
+            <p className="mt-1 text-xs text-slate-400">
+              New questions will appear here when they are added.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {challenges.map(challenge => (
+            {latestChallenges.map(challenge => (
               <Link
                 key={challenge.id}
                 to={`/challenges/${challenge.id}`}
-                className="block rounded-xl border border-slate-200 p-4 transition hover:border-indigo-300 dark:border-slate-800 dark:hover:border-indigo-500/50"
+                className="block rounded-xl border border-slate-200 p-4 transition hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:hover:border-indigo-500/50 dark:hover:bg-slate-800/50"
               >
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
@@ -411,6 +434,14 @@ export default function DashboardPage() {
             ))}
           </div>
         )}
+
+        <Link
+          to="/challenges"
+          className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700"
+        >
+          Start Practicing
+          <ArrowUpRight size={16} />
+        </Link>
       </section>
 
       {/* Recent Activity */}

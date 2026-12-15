@@ -3,6 +3,19 @@ import { supabase } from './supabase'
 
 export type ChallengeDifficulty = 'Easy' | 'Medium' | 'Hard'
 
+export interface ChallengeExample {
+  input: string
+  output: string
+  explanation?: string
+}
+
+export interface ChallengeStarterCode {
+  cpp?: string
+  python?: string
+  java?: string
+  javascript?: string
+}
+
 export interface Challenge {
   id: string
   title: string
@@ -17,6 +30,15 @@ export interface Challenge {
   created_by: string
   created_at: string
   updated_at: string
+
+  // DSA question metadata
+  concept?: string | null
+  input_format?: string | null
+  output_format?: string | null
+  constraints_text?: string | null
+  examples?: ChallengeExample[]
+  starter_code?: ChallengeStarterCode
+  tags?: string[]
 }
 
 export interface CreateChallengeInput {
@@ -28,12 +50,22 @@ export interface CreateChallengeInput {
   points: number
   start_at?: string | null
   end_at?: string | null
+
+  // DSA question metadata
+  concept?: string
+  input_format?: string
+  output_format?: string
+  constraints_text?: string
+  examples?: ChallengeExample[]
+  starter_code?: ChallengeStarterCode
+  tags?: string[]
 }
 
 export type UpdateChallengeInput = Partial<CreateChallengeInput> & {
   is_active?: boolean
 }
 
+// Get currently authenticated user's ID
 async function getCurrentUserId(): Promise<string> {
   const {
     data: { user },
@@ -49,6 +81,7 @@ async function getCurrentUserId(): Promise<string> {
   return user.id
 }
 
+// Fetch all active challenges for the shared question bank
 export async function getActiveChallenges(): Promise<Challenge[]> {
   const { data, error } = await supabase
     .from('challenges')
@@ -61,6 +94,7 @@ export async function getActiveChallenges(): Promise<Challenge[]> {
   return (data ?? []) as Challenge[]
 }
 
+// Fetch challenges created by the logged-in user
 export async function getMyChallenges(): Promise<Challenge[]> {
   const userId = await getCurrentUserId()
 
@@ -75,6 +109,7 @@ export async function getMyChallenges(): Promise<Challenge[]> {
   return (data ?? []) as Challenge[]
 }
 
+// Fetch a challenge by ID
 export async function getChallengeById(
   challengeId: string
 ): Promise<Challenge> {
@@ -89,6 +124,7 @@ export async function getChallengeById(
   return data as Challenge
 }
 
+// Create a new challenge
 export async function createChallenge(
   input: CreateChallengeInput
 ): Promise<Challenge> {
@@ -108,6 +144,7 @@ export async function createChallenge(
   return data as Challenge
 }
 
+// Update an existing challenge
 export async function updateChallenge(
   challengeId: string,
   updates: UpdateChallengeInput
@@ -124,6 +161,7 @@ export async function updateChallenge(
   return data as Challenge
 }
 
+// Delete a challenge
 export async function deleteChallenge(
   challengeId: string
 ): Promise<void> {

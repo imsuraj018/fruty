@@ -9,6 +9,7 @@ import {
   FileCheck2,
   History,
   X,
+  CodeXml,
 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
@@ -44,6 +45,11 @@ const navigation = [
     icon: FileCheck2,
   },
   {
+    label: 'Code Submission History',
+    path: '/code-submission-history',
+    icon: CodeXml,
+  },
+  {
     label: 'Leaderboard',
     path: '/leaderboard',
     icon: BarChart3,
@@ -63,7 +69,6 @@ const navigation = [
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
-      {/* Mobile backdrop */}
       {isOpen && (
         <button
           type="button"
@@ -78,7 +83,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Brand */}
         <div className="flex h-16 items-center justify-between border-b border-gray-200 px-5 dark:border-gray-800">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
@@ -104,7 +108,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           </button>
         </div>
 
-        {/* Navigation */}
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-5">
           <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
             Workspace
@@ -134,7 +137,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
         </nav>
 
-        {/* Footer */}
         <div className="border-t border-gray-200 p-4 dark:border-gray-800">
           <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
             <div className="flex items-center gap-2">

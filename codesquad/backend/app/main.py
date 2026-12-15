@@ -1,8 +1,12 @@
 
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from app.routers.submissions import router as submissions_router
 from app.routers.execution import router as execution_router
+
 
 app = FastAPI(
     title="CodeSquad Execution API",
@@ -10,13 +14,24 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Development frontend origin.
+# Keep localhost for development and add production frontend origins
+frontend_urls = os.getenv("FRONTEND_URLS", "")
+
+allowed_origins = [
+    "http://localhost:5173",
+    *[
+        origin.strip().rstrip("/")
+        for origin in frontend_urls.split(",")
+        if origin.strip()
+    ],
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 

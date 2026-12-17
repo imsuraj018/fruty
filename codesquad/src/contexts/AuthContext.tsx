@@ -13,29 +13,29 @@ import type {
 } from '@supabase/supabase-js'
 
 import { supabase } from '../lib/supabase'
+import {
+  getUserRoles,
+  type AppRole,
+} from '../lib/roleService'
 
 interface AuthContextType {
   user: User | null
   session: Session | null
   loading: boolean
-
+  roles: AppRole[]
+  roleLoading: boolean
+  isAdmin: boolean
+  isChallengeCreator: boolean
+  refreshRoles: () => Promise<void>
   signUp: (
     email: string,
     password: string,
     fullName: string
-  ) => Promise<{
-    user: User | null
-    session: Session | null
-  }>
-
+  ) => Promise<{ user: User | null; session: Session | null }>
   signIn: (
     email: string,
     password: string
-  ) => Promise<{
-    user: User | null
-    session: Session | null
-  }>
-
+  ) => Promise<{ user: User | null; session: Session | null }>
   signOut: () => Promise<void>
 }
 
@@ -52,6 +52,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
 
+  const [roles, setRoles] = useState<AppRole[]>([])
+  const [roleLoading, setRoleLoading] = useState(false)
+
+  const loadRoles = async (userId: string | null) => {
+    if (!userId) {
+      setRoles([])
+      setRoleLoading(false)
+      return
+    }
+
+    setRoleLoading(true)
+
+    try {
+      const userRoles = await getUserRoles(userId)
+      setRoles(userRoles)
+    } catch (error) {
+      console.error('Role loading failed:', error)
+      setRoles([])
+    } finally {
+      setRoleLoading(false)
+    }
+  }
+
+  const refreshRoles = async () => {
+    await loadRoles(user?.id ?? null)
+  }
+
   useEffect(() => {
     let mounted = true
 
@@ -62,24 +89,40 @@ export function AuthProvider({ children }: AuthProviderProps) {
         console.error('Session initialization error:', error)
       }
 
-      if (mounted) {
-        setSession(data.session)
-        setUser(data.session?.user ?? null)
-        setLoading(false)
-      }
+      if (!mounted) return
+
+      const currentSession = data.session
+      setSession(currentSession)
+      setUser(currentSession?.user ?? null)
+      setLoading(false)
+
+      await loadRoles(currentSession?.user.id ?? null)
     }
 
-    initializeAuth()
+    void initializeAuth()
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
       (_event, currentSession) => {
-        if (mounted) {
-          setSession(currentSession)
-          setUser(currentSession?.user ?? null)
-          setLoading(false)
+        if (!mounted) return
+
+        setSession(currentSession)
+        setUser(currentSession?.user ?? null)
+
+        if (!currentSession?.user) {
+          setRoles([])
+          setRoleLoading(false)
+        } else {
+          // Load roles after the auth event callback completes.
+          Promise.resolve().then(() => {
+            if (mounted) {
+              void loadRoles(currentSession.user.id)
+            }
+          })
         }
+
+        setLoading(false)
       }
     )
 
@@ -104,9 +147,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       },
     })
 
-    if (error) {
-      throw error
-    }
+    if (error) throw error
 
     return {
       user: data.user,
@@ -124,9 +165,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         password,
       })
 
-    if (error) {
-      throw error
-    }
+    if (error) throw error
 
     return {
       user: data.user,
@@ -137,22 +176,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const signOut = async () => {
     const { error } = await supabase.auth.signOut()
 
-    if (error) {
-      throw error
-    }
+    if (error) throw error
+
+    setUser(null)
+    setSession(null)
+    setRoles([])
+  }
+
+  const value: AuthContextType = {
+    user,
+    session,
+    loading,
+    roles,
+    roleLoading,
+    isAdmin: roles.includes('admin'),
+    isChallengeCreator: roles.includes('challenge_creator'),
+    refreshRoles,
+    signUp,
+    signIn,
+    signOut,
   }
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        signUp,
-        signIn,
-        signOut,
-      }}
-    >
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   )

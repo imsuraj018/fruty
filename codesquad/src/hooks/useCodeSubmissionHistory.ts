@@ -1,5 +1,10 @@
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import {
   getCodeSubmissionHistory,
@@ -8,6 +13,8 @@ import {
   type CodeSubmissionDetails,
 } from "../services/codeSubmissionHistoryService";
 
+const PAGE_SIZE = 20;
+
 export function useCodeSubmissionHistory() {
   const [submissions, setSubmissions] = useState<CodeSubmission[]>([]);
   const [selectedSubmission, setSelectedSubmission] =
@@ -15,11 +22,15 @@ export function useCodeSubmissionHistory() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const [limit] = useState(20);
+  const [error, setError] = useState<string | null>(null);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+
+  // Identifies the latest detail request.
+  const detailRequestId = useRef(0);
 
   const fetchSubmissions = useCallback(
     async (nextOffset = 0) => {
@@ -28,13 +39,13 @@ export function useCodeSubmissionHistory() {
 
       try {
         const response = await getCodeSubmissionHistory(
-          limit,
+          PAGE_SIZE,
           nextOffset
         );
 
         setSubmissions(response.items);
         setOffset(nextOffset);
-        setHasMore(response.count === limit);
+        setHasMore(response.items.length === PAGE_SIZE);
       } catch (err) {
         setError(
           err instanceof Error
@@ -45,47 +56,66 @@ export function useCodeSubmissionHistory() {
         setIsLoading(false);
       }
     },
-    [limit]
+    []
   );
 
   const fetchSubmissionDetails = useCallback(
     async (submissionId: string) => {
+      const requestId = ++detailRequestId.current;
+
+      setSelectedSubmission(null);
+      setDetailsError(null);
       setIsLoadingDetails(true);
-      setError(null);
 
       try {
         const details = await getCodeSubmissionDetails(submissionId);
+
+        // Ignore responses from older requests.
+        if (requestId !== detailRequestId.current) {
+          return null;
+        }
+
         setSelectedSubmission(details);
         return details;
       } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load submission details."
-        );
+        if (requestId === detailRequestId.current) {
+          setDetailsError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load submission details."
+          );
+        }
+
         return null;
       } finally {
-        setIsLoadingDetails(false);
+        if (requestId === detailRequestId.current) {
+          setIsLoadingDetails(false);
+        }
       }
     },
     []
   );
 
   const closeDetails = useCallback(() => {
+    // Invalidate any request that is still in progress.
+    detailRequestId.current += 1;
+
     setSelectedSubmission(null);
+    setDetailsError(null);
+    setIsLoadingDetails(false);
   }, []);
 
   const goToNextPage = useCallback(() => {
     if (hasMore && !isLoading) {
-      void fetchSubmissions(offset + limit);
+      void fetchSubmissions(offset + PAGE_SIZE);
     }
-  }, [fetchSubmissions, hasMore, isLoading, offset, limit]);
+  }, [fetchSubmissions, hasMore, isLoading, offset]);
 
   const goToPreviousPage = useCallback(() => {
     if (offset > 0 && !isLoading) {
-      void fetchSubmissions(Math.max(0, offset - limit));
+      void fetchSubmissions(Math.max(0, offset - PAGE_SIZE));
     }
-  }, [fetchSubmissions, isLoading, offset, limit]);
+  }, [fetchSubmissions, isLoading, offset]);
 
   const refresh = useCallback(() => {
     void fetchSubmissions(offset);
@@ -101,8 +131,9 @@ export function useCodeSubmissionHistory() {
     isLoading,
     isLoadingDetails,
     error,
+    detailsError,
     offset,
-    limit,
+    limit: PAGE_SIZE,
     hasMore,
     fetchSubmissions,
     fetchSubmissionDetails,

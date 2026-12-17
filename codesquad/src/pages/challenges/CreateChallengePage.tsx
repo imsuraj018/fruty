@@ -14,7 +14,6 @@ const initialForm = {
   description: '',
   difficulty: 'Easy' as ChallengeDifficulty,
   category: '',
-  problem_url: '',
   points: '10',
   start_at: '',
   end_at: '',
@@ -42,26 +41,12 @@ export default function CreateChallengePage() {
     setError('')
 
     const title = form.title.trim()
+    const description = form.description.trim()
     const category = form.category.trim()
-    const problemUrl = form.problem_url.trim()
     const points = Number(form.points)
 
-    if (!title || !category || !problemUrl) {
-      setError('Please complete all required fields.')
-      return
-    }
-
-    let parsedUrl: URL
-
-    try {
-      parsedUrl = new URL(problemUrl)
-    } catch {
-      setError('Enter a valid problem URL.')
-      return
-    }
-
-    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-      setError('The problem URL must use HTTP or HTTPS.')
+    if (!title || !category) {
+      setError('Please enter a challenge title and category.')
       return
     }
 
@@ -89,10 +74,10 @@ export default function CreateChallengePage() {
 
     const payload: CreateChallengeInput = {
       title,
-      description: form.description.trim(),
+      description,
       difficulty: form.difficulty,
       category,
-      problem_url: parsedUrl.toString(),
+      problem_url: null,
       points,
       start_at: startDate?.toISOString() ?? null,
       end_at: endDate?.toISOString() ?? null,
@@ -105,7 +90,9 @@ export default function CreateChallengePage() {
 
       navigate('/challenges', {
         replace: true,
-        state: { message: 'Challenge created successfully.' },
+        state: {
+          successMessage: 'Challenge created successfully.',
+        },
       })
     } catch (err) {
       setError(
@@ -140,7 +127,7 @@ export default function CreateChallengePage() {
           Create a challenge
         </h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Add a coding problem for the CodeSquad community.
+          Create an original coding problem for the CodeSquad community.
         </p>
       </div>
 
@@ -166,9 +153,7 @@ export default function CreateChallengePage() {
             required
             maxLength={150}
             value={form.title}
-            onChange={(event) =>
-              updateField('title', event.target.value)
-            }
+            onChange={(event) => updateField('title', event.target.value)}
             placeholder="e.g. Two Sum"
             className={fieldClass}
           />
@@ -180,12 +165,12 @@ export default function CreateChallengePage() {
           </label>
           <textarea
             id="description"
-            rows={4}
+            rows={5}
             value={form.description}
             onChange={(event) =>
               updateField('description', event.target.value)
             }
-            placeholder="Describe the problem or add instructions..."
+            placeholder="Describe the problem and what the user needs to solve..."
             className={fieldClass}
           />
         </div>
@@ -228,27 +213,6 @@ export default function CreateChallengePage() {
         </div>
 
         <div>
-          <label className={labelClass} htmlFor="problem_url">
-            Problem URL *
-          </label>
-          <input
-            id="problem_url"
-            type="url"
-            required
-            value={form.problem_url}
-            onChange={(event) =>
-              updateField('problem_url', event.target.value)
-            }
-            placeholder="https://leetcode.com/problems/two-sum/"
-            className={fieldClass}
-          />
-          <p className="mt-2 text-xs text-slate-400">
-            Paste the public problem link. CodeSquad does not automatically
-            verify LeetCode submissions at this stage.
-          </p>
-        </div>
-
-        <div>
           <label className={labelClass} htmlFor="points">
             Points *
           </label>
@@ -260,9 +224,7 @@ export default function CreateChallengePage() {
             step="1"
             required
             value={form.points}
-            onChange={(event) =>
-              updateField('points', event.target.value)
-            }
+            onChange={(event) => updateField('points', event.target.value)}
             className={fieldClass}
           />
         </div>
@@ -276,9 +238,7 @@ export default function CreateChallengePage() {
               id="start_at"
               type="datetime-local"
               value={form.start_at}
-              onChange={(event) =>
-                updateField('start_at', event.target.value)
-              }
+              onChange={(event) => updateField('start_at', event.target.value)}
               className={fieldClass}
             />
           </div>
@@ -291,12 +251,15 @@ export default function CreateChallengePage() {
               id="end_at"
               type="datetime-local"
               value={form.end_at}
-              onChange={(event) =>
-                updateField('end_at', event.target.value)
-              }
+              onChange={(event) => updateField('end_at', event.target.value)}
               className={fieldClass}
             />
           </div>
+        </div>
+
+        <div className="rounded-xl bg-indigo-50 p-4 text-sm text-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300">
+          Participants will solve this challenge using the CodeSquad coding
+          environment. External problem links are not required.
         </div>
 
         <div className="flex flex-col-reverse justify-end gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row">

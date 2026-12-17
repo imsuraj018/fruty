@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from 'react'
 import {
   ShieldCheck,
   Code2,
@@ -7,32 +7,36 @@ import {
   CheckCircle2,
   XCircle,
   Loader2,
-} from "lucide-react";
-import { useParams } from "react-router-dom";
+  ArrowLeft,
+} from 'lucide-react'
+import { Link, useParams } from 'react-router-dom'
 
-import CodeEditor from "../../components/editor/CodeEditor";
-import LanguageSelector from "../../components/editor/LanguageSelector";
-import CodeInputPanel from "../../components/editor/CodeInputPanel";
-import ExecutionToolbar from "../../components/editor/ExecutionToolbar";
-import ExecutionResultPanel from "../../components/editor/ExecutionResultPanel";
+import CodeEditor from '../../components/editor/CodeEditor'
+import LanguageSelector from '../../components/editor/LanguageSelector'
+import CodeInputPanel from '../../components/editor/CodeInputPanel'
+import ExecutionToolbar from '../../components/editor/ExecutionToolbar'
+import ExecutionResultPanel from '../../components/editor/ExecutionResultPanel'
+import ChallengeProblemPanel from '../../components/editor/ChallengeProblemPanel'
 
-import { DEFAULT_CODE } from "../../types/editor";
-import type { CodeLanguage } from "../../types/editor";
+import { DEFAULT_CODE } from '../../types/editor'
+import type { CodeLanguage } from '../../types/editor'
 
-import { useCodeExecution } from "../../hooks/useCodeExecution";
-import { useCodeSubmission } from "../../hooks/useCodeSubmission";
+import { useCodeExecution } from '../../hooks/useCodeExecution'
+import { useCodeSubmission } from '../../hooks/useCodeSubmission'
+import { useChallengeWorkspace } from '../../hooks/useChallengeWorkspace'
 
 export default function CodeWorkspacePage() {
-  const { challengeId } = useParams();
+  const { challengeId } = useParams<{ challengeId: string }>()
 
-  const [language, setLanguage] =
-    useState<CodeLanguage>("cpp");
+  const {
+    challenge,
+    loading: challengeLoading,
+    error: challengeError,
+  } = useChallengeWorkspace(challengeId)
 
-  const [code, setCode] = useState<string>(
-    DEFAULT_CODE.cpp
-  );
-
-  const [customInput, setCustomInput] = useState("");
+  const [language, setLanguage] = useState<CodeLanguage>('cpp')
+  const [code, setCode] = useState<string>(DEFAULT_CODE.cpp)
+  const [customInput, setCustomInput] = useState('')
 
   const {
     result,
@@ -40,7 +44,7 @@ export default function CodeWorkspacePage() {
     isRunning,
     runCode,
     resetExecution,
-  } = useCodeExecution();
+  } = useCodeExecution()
 
   const {
     result: submissionResult,
@@ -48,18 +52,33 @@ export default function CodeWorkspacePage() {
     isSubmitting,
     submitCode,
     resetSubmission,
-  } = useCodeSubmission();
+  } = useCodeSubmission()
 
-  const isBusy = isRunning || isSubmitting;
+  const isBusy = isRunning || isSubmitting
 
-  const handleLanguageChange = (
-    newLanguage: CodeLanguage
-  ) => {
-    setLanguage(newLanguage);
-    setCode(DEFAULT_CODE[newLanguage]);
-    resetExecution();
-    resetSubmission();
-  };
+  // Load the selected challenge's C++ starter code when it arrives.
+  useEffect(() => {
+    if (!challenge) return
+
+    setLanguage('cpp')
+    setCode(
+      challenge.starter_code?.cpp?.trim() || DEFAULT_CODE.cpp
+    )
+  }, [challenge])
+
+  const getStarterCode = (selectedLanguage: CodeLanguage) => {
+    return (
+      challenge?.starter_code?.[selectedLanguage]?.trim() ||
+      DEFAULT_CODE[selectedLanguage]
+    )
+  }
+
+  const handleLanguageChange = (newLanguage: CodeLanguage) => {
+    setLanguage(newLanguage)
+    setCode(getStarterCode(newLanguage))
+    resetExecution()
+    resetSubmission()
+  }
 
   const handleRunCode = async () => {
     try {
@@ -69,35 +88,59 @@ export default function CodeWorkspacePage() {
         stdin: customInput,
         cpu_time_limit: 2,
         memory_limit: 128000,
-      });
+      })
     } catch {
       // Execution errors are displayed by the execution panel.
     }
-  };
+  }
 
   const handleSubmitCode = async () => {
-    if (!challengeId || !code.trim()) {
-      return;
-    }
+    if (!challengeId || !code.trim() || !challenge) return
 
-    resetExecution();
+    resetExecution()
 
     try {
       await submitCode({
         challenge_id: challengeId,
         language,
         source_code: code,
-      });
+      })
     } catch {
       // Submission errors are displayed below the button.
     }
-  };
+  }
+
+  if (challengeLoading) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center gap-3 text-slate-400">
+        <Loader2 size={22} className="animate-spin" />
+        Loading challenge workspace...
+      </div>
+    )
+  }
+
+  if (!challenge) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-4 p-6">
+        <div className="rounded-xl border border-red-800 bg-red-950/30 p-5 text-sm text-red-300">
+          {challengeError || 'Unable to find this challenge.'}
+        </div>
+
+        <Link
+          to="/challenges"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-500 hover:underline"
+        >
+          <ArrowLeft size={16} />
+          Back to Challenges
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 p-4 text-white md:p-6">
       <div className="mx-auto max-w-7xl space-y-5">
 
-        {/* Workspace Header */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2">
@@ -109,18 +152,29 @@ export default function CodeWorkspacePage() {
             </div>
 
             <p className="mt-1 text-sm text-slate-400">
-              Challenge ID: {challengeId ?? "Practice"}
+              Solve the challenge using the built-in editor.
             </p>
           </div>
 
-          <LanguageSelector
-            language={language}
-            onChange={handleLanguageChange}
-            disabled={isBusy}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to={`/challenges/${challenge.id}`}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+            >
+              <ArrowLeft size={15} />
+              Challenge Details
+            </Link>
+
+            <LanguageSelector
+              language={language}
+              onChange={handleLanguageChange}
+              disabled={isBusy}
+            />
+          </div>
         </div>
 
-        {/* Editor */}
+        <ChallengeProblemPanel challenge={challenge} />
+
         <div className="overflow-hidden rounded-xl border border-slate-700">
           <div className="flex items-center justify-between bg-slate-900 px-4 py-3">
             <span className="text-sm font-medium text-slate-300">
@@ -136,36 +190,32 @@ export default function CodeWorkspacePage() {
             language={language}
             value={code}
             onChange={(value) => {
-              setCode(value);
-              resetExecution();
-              resetSubmission();
+              setCode(value)
+              resetExecution()
+              resetSubmission()
             }}
             height="450px"
             readOnly={isBusy}
           />
         </div>
 
-        {/* Custom Input */}
         <CodeInputPanel
           value={customInput}
           onChange={setCustomInput}
         />
 
-        {/* Run Code */}
         <ExecutionToolbar
           onRun={handleRunCode}
           isRunning={isRunning}
           disabled={!code.trim() || isBusy}
         />
 
-        {/* Execution Result */}
         <ExecutionResultPanel
           result={result}
           error={error}
           isRunning={isRunning}
         />
 
-        {/* Official Submission */}
         <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
@@ -198,12 +248,6 @@ export default function CodeWorkspacePage() {
             </button>
           </div>
 
-          {!challengeId && (
-            <p className="mt-3 text-xs text-amber-400">
-              Open a challenge workspace to submit an official solution.
-            </p>
-          )}
-
           {submissionError && (
             <div className="mt-4 rounded-lg border border-red-800 bg-red-950/40 p-3 text-sm text-red-300">
               {submissionError}
@@ -211,29 +255,28 @@ export default function CodeWorkspacePage() {
           )}
         </div>
 
-        {/* Official Evaluation Results */}
         {submissionResult && (
           <div className="rounded-xl border border-slate-700 bg-slate-900 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                {submissionResult.status === "accepted" ? (
+                {submissionResult.status === 'accepted' ? (
                   <CheckCircle2 className="text-emerald-400" size={23} />
                 ) : (
                   <XCircle className="text-red-400" size={23} />
                 )}
 
                 <h2 className="text-lg font-semibold">
-                  {submissionResult.status === "accepted"
-                    ? "All Test Cases Passed"
-                    : "Submission Rejected"}
+                  {submissionResult.status === 'accepted'
+                    ? 'All Test Cases Passed'
+                    : 'Submission Rejected'}
                 </h2>
               </div>
 
               <span
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  submissionResult.status === "accepted"
-                    ? "bg-emerald-950 text-emerald-300"
-                    : "bg-red-950 text-red-300"
+                  submissionResult.status === 'accepted'
+                    ? 'bg-emerald-950 text-emerald-300'
+                    : 'bg-red-950 text-red-300'
                 }`}
               >
                 {submissionResult.status.toUpperCase()}
@@ -243,19 +286,19 @@ export default function CodeWorkspacePage() {
             <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
               {[
                 {
-                  label: "Total Tests",
+                  label: 'Total Tests',
                   value: submissionResult.evaluation.total_test_cases,
                 },
                 {
-                  label: "Passed",
+                  label: 'Passed',
                   value: submissionResult.evaluation.passed_test_cases,
                 },
                 {
-                  label: "Failed",
+                  label: 'Failed',
                   value: submissionResult.evaluation.failed_test_cases,
                 },
                 {
-                  label: "Points",
+                  label: 'Points',
                   value: `${submissionResult.evaluation.earned_points} / ${submissionResult.evaluation.total_points}`,
                 },
               ].map((stat) => (
@@ -266,6 +309,7 @@ export default function CodeWorkspacePage() {
                   <p className="text-xs text-slate-400">
                     {stat.label}
                   </p>
+
                   <p className="mt-2 text-xl font-bold text-white">
                     {stat.value}
                   </p>
@@ -288,15 +332,9 @@ export default function CodeWorkspacePage() {
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                           {testCase.passed ? (
-                            <CheckCircle2
-                              size={17}
-                              className="text-emerald-400"
-                            />
+                            <CheckCircle2 size={17} className="text-emerald-400" />
                           ) : (
-                            <XCircle
-                              size={17}
-                              className="text-red-400"
-                            />
+                            <XCircle size={17} className="text-red-400" />
                           )}
 
                           <span className="text-sm font-medium">
@@ -313,8 +351,8 @@ export default function CodeWorkspacePage() {
                         <span
                           className={`text-xs font-semibold ${
                             testCase.passed
-                              ? "text-emerald-400"
-                              : "text-red-400"
+                              ? 'text-emerald-400'
+                              : 'text-red-400'
                           }`}
                         >
                           {testCase.status}
@@ -327,8 +365,9 @@ export default function CodeWorkspacePage() {
                             <p className="mb-1 text-slate-400">
                               Expected Output
                             </p>
+
                             <pre className="overflow-x-auto rounded bg-slate-950 p-2 text-slate-200">
-                              {testCase.expected_output ?? "Not available"}
+                              {testCase.expected_output ?? 'Not available'}
                             </pre>
                           </div>
 
@@ -336,8 +375,9 @@ export default function CodeWorkspacePage() {
                             <p className="mb-1 text-slate-400">
                               Actual Output
                             </p>
+
                             <pre className="overflow-x-auto rounded bg-slate-950 p-2 text-slate-200">
-                              {testCase.actual_output ?? "Not available"}
+                              {testCase.actual_output ?? 'Not available'}
                             </pre>
                           </div>
                         </div>
@@ -354,7 +394,6 @@ export default function CodeWorkspacePage() {
           </div>
         )}
 
-        {/* Security Notice */}
         <div className="flex items-start gap-3 rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-4">
           <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
 
@@ -370,8 +409,7 @@ export default function CodeWorkspacePage() {
             </p>
           </div>
         </div>
-
       </div>
     </div>
-  );
+  )
 }

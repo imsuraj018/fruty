@@ -1,8 +1,5 @@
 
-import {
-  useState,
-  type ReactNode,
-} from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   CheckCircle2,
@@ -24,6 +21,7 @@ import { useCodeSubmissionHistory } from "../../hooks/useCodeSubmissionHistory";
 
 import type {
   CodeSubmission,
+  CodeSubmissionDetails,
 } from "../../services/codeSubmissionHistoryService";
 
 function formatDate(date: string) {
@@ -40,10 +38,20 @@ function StatusBadge({ status }: { status: string }) {
   const normalized = status.toLowerCase();
 
   const styles: Record<string, string> = {
-    accepted: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-    rejected: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    evaluating: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    evaluation_error: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+    accepted:
+      "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    rejected:
+      "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+    evaluating:
+      "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+    evaluation_error:
+      "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+    compile_error:
+      "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+    runtime_error:
+      "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+    time_limit_exceeded:
+      "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
   };
 
   const icons: Record<string, ReactNode> = {
@@ -51,12 +59,16 @@ function StatusBadge({ status }: { status: string }) {
     rejected: <XCircle size={14} />,
     evaluating: <Clock size={14} />,
     evaluation_error: <AlertCircle size={14} />,
+    compile_error: <AlertCircle size={14} />,
+    runtime_error: <AlertCircle size={14} />,
+    time_limit_exceeded: <Clock size={14} />,
   };
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-        styles[normalized] || "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+        styles[normalized] ||
+        "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
       }`}
     >
       {icons[normalized] || <Clock size={14} />}
@@ -77,9 +89,7 @@ function SummaryCard({
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          {label}
-        </p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
         <span className="text-indigo-500">{icon}</span>
       </div>
 
@@ -92,33 +102,19 @@ function SummaryCard({
 
 function SubmissionDetailsModal({
   submissionId,
+  details,
   onClose,
-  fetchDetails,
   isLoading,
   error,
 }: {
   submissionId: string;
+  details: CodeSubmissionDetails | null;
   onClose: () => void;
-  fetchDetails: (id: string) => Promise<unknown>;
   isLoading: boolean;
   error: string | null;
 }) {
-  const [details, setDetails] = useState<{
-    source_code: string;
-    language: string;
-    status: string;
-    challenge_id: string;
-    error_message: string | null;
-    submitted_at: string;
-  } | null>(null);
-
-  useState(() => {
-    void fetchDetails(submissionId).then((result) => {
-      if (result && typeof result === "object" && "source_code" in result) {
-        setDetails(result as typeof details);
-      }
-    });
-  });
+  const matchingDetails =
+    details?.id === submissionId ? details : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
@@ -134,7 +130,9 @@ function SubmissionDetailsModal({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close submission details"
             className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
             <X size={20} />
@@ -144,7 +142,10 @@ function SubmissionDetailsModal({
         <div className="space-y-4 p-5">
           {isLoading && (
             <div className="flex justify-center py-10">
-              <Loader2 className="animate-spin text-indigo-500" size={28} />
+              <Loader2
+                className="animate-spin text-indigo-500"
+                size={28}
+              />
             </div>
           )}
 
@@ -154,13 +155,40 @@ function SubmissionDetailsModal({
             </div>
           )}
 
-          {details && !isLoading && (
+          {matchingDetails && !isLoading && (
             <>
               <div className="flex flex-wrap items-center gap-3">
-                <StatusBadge status={details.status} />
+                <StatusBadge status={matchingDetails.status} />
+
                 <span className="text-sm text-gray-500">
-                  {details.language.toUpperCase()}
+                  {matchingDetails.language.toUpperCase()}
                 </span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                  <p className="text-xs text-gray-500">Test cases passed</p>
+                  <p className="mt-1 font-semibold text-gray-900 dark:text-white">
+                    {matchingDetails.passed_test_cases ?? 0}/
+                    {matchingDetails.total_test_cases ?? 0}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                  <p className="text-xs text-gray-500">Points earned</p>
+                  <p className="mt-1 font-semibold text-gray-900 dark:text-white">
+                    {matchingDetails.earned_points ?? 0}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                  <p className="text-xs text-gray-500">Execution time</p>
+                  <p className="mt-1 font-semibold text-gray-900 dark:text-white">
+                    {matchingDetails.execution_time_seconds != null
+                      ? `${matchingDetails.execution_time_seconds}s`
+                      : "—"}
+                  </p>
+                </div>
               </div>
 
               <div>
@@ -169,18 +197,18 @@ function SubmissionDetailsModal({
                 </h3>
 
                 <pre className="max-h-[400px] overflow-auto rounded-xl bg-gray-950 p-4 text-sm text-green-300">
-                  <code>{details.source_code}</code>
+                  <code>{matchingDetails.source_code}</code>
                 </pre>
               </div>
 
-              {details.error_message && (
+              {matchingDetails.error_message && (
                 <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400">
-                  {details.error_message}
+                  {matchingDetails.error_message}
                 </div>
               )}
 
               <p className="text-xs text-gray-500">
-                Submitted: {formatDate(details.submitted_at)}
+                Submitted: {formatDate(matchingDetails.submitted_at)}
               </p>
             </>
           )}
@@ -193,9 +221,11 @@ function SubmissionDetailsModal({
 export default function CodeSubmissionHistoryPage() {
   const {
     submissions,
+    selectedSubmission,
     isLoading,
     isLoadingDetails,
     error,
+    detailsError,
     offset,
     hasMore,
     fetchSubmissionDetails,
@@ -244,6 +274,7 @@ export default function CodeSubmissionHistoryPage() {
         </div>
 
         <button
+          type="button"
           onClick={refresh}
           disabled={isLoading}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
@@ -258,25 +289,25 @@ export default function CodeSubmissionHistoryPage() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label="Total Submissions"
+          label="Submissions on this page"
           value={submissions.length}
           icon={<Code2 size={20} />}
         />
 
         <SummaryCard
-          label="Accepted"
+          label="Accepted on this page"
           value={acceptedCount}
           icon={<CheckCircle2 size={20} />}
         />
 
         <SummaryCard
-          label="Rejected"
+          label="Rejected on this page"
           value={rejectedCount}
           icon={<XCircle size={20} />}
         />
 
         <SummaryCard
-          label="Points Earned"
+          label="Points on this page"
           value={totalPoints}
           icon={<Trophy size={20} />}
         />
@@ -289,7 +320,7 @@ export default function CodeSubmissionHistoryPage() {
           </h2>
         </div>
 
-        {error && !activeSubmissionId && (
+        {error && (
           <div className="m-5 flex items-center gap-2 rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400">
             <AlertCircle size={18} />
             {error}
@@ -298,7 +329,10 @@ export default function CodeSubmissionHistoryPage() {
 
         {isLoading ? (
           <div className="flex flex-col items-center justify-center py-16">
-            <Loader2 className="mb-3 animate-spin text-indigo-500" size={32} />
+            <Loader2
+              className="mb-3 animate-spin text-indigo-500"
+              size={32}
+            />
             <p className="text-sm text-gray-500">
               Loading submissions...
             </p>
@@ -368,6 +402,7 @@ export default function CodeSubmissionHistoryPage() {
 
                     <td className="px-5 py-4">
                       <button
+                        type="button"
                         onClick={() => openDetails(submission.id)}
                         className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-900/20"
                       >
@@ -389,16 +424,20 @@ export default function CodeSubmissionHistoryPage() {
 
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={goToPreviousPage}
               disabled={offset === 0 || isLoading}
+              aria-label="Previous page"
               className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
             >
               <ChevronLeft size={18} />
             </button>
 
             <button
+              type="button"
               onClick={goToNextPage}
               disabled={!hasMore || isLoading}
+              aria-label="Next page"
               className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
             >
               <ChevronRight size={18} />
@@ -410,10 +449,10 @@ export default function CodeSubmissionHistoryPage() {
       {activeSubmissionId && (
         <SubmissionDetailsModal
           submissionId={activeSubmissionId}
+          details={selectedSubmission}
           onClose={closeModal}
-          fetchDetails={fetchSubmissionDetails}
           isLoading={isLoadingDetails}
-          error={error}
+          error={detailsError}
         />
       )}
     </div>

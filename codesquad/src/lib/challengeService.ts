@@ -22,7 +22,7 @@ export interface Challenge {
   description: string | null
   difficulty: ChallengeDifficulty
   category: string
-  problem_url: string
+  problem_url: string | null
   points: number
   start_at: string | null
   end_at: string | null
@@ -31,7 +31,6 @@ export interface Challenge {
   created_at: string
   updated_at: string
 
-  // DSA question metadata
   concept?: string | null
   input_format?: string | null
   output_format?: string | null
@@ -46,12 +45,11 @@ export interface CreateChallengeInput {
   description: string
   difficulty: ChallengeDifficulty
   category: string
-  problem_url: string
+  problem_url?: string | null
   points: number
   start_at?: string | null
   end_at?: string | null
 
-  // DSA question metadata
   concept?: string
   input_format?: string
   output_format?: string
@@ -65,7 +63,6 @@ export type UpdateChallengeInput = Partial<CreateChallengeInput> & {
   is_active?: boolean
 }
 
-// Get currently authenticated user's ID
 async function getCurrentUserId(): Promise<string> {
   const {
     data: { user },
@@ -81,7 +78,6 @@ async function getCurrentUserId(): Promise<string> {
   return user.id
 }
 
-// Fetch all active challenges for the shared question bank
 export async function getActiveChallenges(): Promise<Challenge[]> {
   const { data, error } = await supabase
     .from('challenges')
@@ -94,7 +90,6 @@ export async function getActiveChallenges(): Promise<Challenge[]> {
   return (data ?? []) as Challenge[]
 }
 
-// Fetch challenges created by the logged-in user
 export async function getMyChallenges(): Promise<Challenge[]> {
   const userId = await getCurrentUserId()
 
@@ -109,7 +104,6 @@ export async function getMyChallenges(): Promise<Challenge[]> {
   return (data ?? []) as Challenge[]
 }
 
-// Fetch a challenge by ID
 export async function getChallengeById(
   challengeId: string
 ): Promise<Challenge> {
@@ -124,7 +118,6 @@ export async function getChallengeById(
   return data as Challenge
 }
 
-// Create a new challenge
 export async function createChallenge(
   input: CreateChallengeInput
 ): Promise<Challenge> {
@@ -134,6 +127,7 @@ export async function createChallenge(
     .from('challenges')
     .insert({
       ...input,
+      problem_url: input.problem_url?.trim() || null,
       created_by: userId,
     })
     .select()
@@ -144,14 +138,19 @@ export async function createChallenge(
   return data as Challenge
 }
 
-// Update an existing challenge
 export async function updateChallenge(
   challengeId: string,
   updates: UpdateChallengeInput
 ): Promise<Challenge> {
+  const payload = { ...updates }
+
+  if ('problem_url' in payload) {
+    payload.problem_url = payload.problem_url?.trim() || null
+  }
+
   const { data, error } = await supabase
     .from('challenges')
-    .update(updates)
+    .update(payload)
     .eq('id', challengeId)
     .select()
     .single()
@@ -161,7 +160,6 @@ export async function updateChallenge(
   return data as Challenge
 }
 
-// Delete a challenge
 export async function deleteChallenge(
   challengeId: string
 ): Promise<void> {

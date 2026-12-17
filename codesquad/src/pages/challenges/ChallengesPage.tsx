@@ -1,8 +1,8 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
-  ExternalLink,
   Filter,
   Plus,
   Search,
@@ -78,10 +78,12 @@ function ChallengesPage() {
 
   const filteredChallenges = useMemo(() => {
     return challenges.filter((challenge) => {
+      const searchText = search.toLowerCase()
+
       const matchesSearch =
-        challenge.title.toLowerCase().includes(search.toLowerCase()) ||
-        challenge.category.toLowerCase().includes(search.toLowerCase()) ||
-        (challenge.description ?? '').toLowerCase().includes(search.toLowerCase())
+        challenge.title.toLowerCase().includes(searchText) ||
+        challenge.category.toLowerCase().includes(searchText) ||
+        (challenge.description ?? '').toLowerCase().includes(searchText)
 
       const matchesDifficulty =
         difficulty === 'All' || challenge.difficulty === difficulty
@@ -97,15 +99,13 @@ function ChallengesPage() {
 
   return (
     <div className="space-y-7">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
             Challenges
           </h1>
-
           <p className="mt-2 text-gray-500 dark:text-gray-400">
-            Solve problems, submit your solutions, and earn points.
+            Solve coding challenges, submit your solutions, and earn points.
           </p>
         </div>
 
@@ -118,14 +118,12 @@ function ChallengesPage() {
         </Link>
       </div>
 
-      {/* Success message */}
       {successMessage && (
         <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700 dark:border-green-900 dark:bg-green-900/20 dark:text-green-400">
           {successMessage}
         </div>
       )}
 
-      {/* Statistics */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900">
           <div className="flex items-center justify-between">
@@ -137,7 +135,6 @@ function ChallengesPage() {
                 {challenges.length}
               </p>
             </div>
-
             <div className="rounded-xl bg-indigo-100 p-3 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400">
               <Target size={23} />
             </div>
@@ -154,7 +151,6 @@ function ChallengesPage() {
                 {totalPoints}
               </p>
             </div>
-
             <div className="rounded-xl bg-yellow-100 p-3 text-yellow-600 dark:bg-yellow-900/30 dark:text-yellow-400">
               <Trophy size={23} />
             </div>
@@ -162,14 +158,12 @@ function ChallengesPage() {
         </div>
       </div>
 
-      {/* Search and filter */}
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search
             size={19}
             className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
           />
-
           <input
             type="text"
             value={search}
@@ -184,7 +178,6 @@ function ChallengesPage() {
             size={18}
             className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
           />
-
           <select
             value={difficulty}
             onChange={(event) => setDifficulty(event.target.value)}
@@ -208,7 +201,6 @@ function ChallengesPage() {
         </button>
       </div>
 
-      {/* Loading */}
       {loading && (
         <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center dark:border-gray-800 dark:bg-gray-900">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
@@ -218,7 +210,6 @@ function ChallengesPage() {
         </div>
       )}
 
-      {/* Error */}
       {!loading && error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700 dark:border-red-900 dark:bg-red-900/20 dark:text-red-400">
           <p className="font-semibold">Could not load challenges</p>
@@ -232,20 +223,14 @@ function ChallengesPage() {
         </div>
       )}
 
-      {/* Challenge cards */}
       {!loading && !error && (
         <>
           {filteredChallenges.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-gray-300 bg-white px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-900">
-              <Target
-                size={38}
-                className="mx-auto text-gray-400"
-              />
-
+              <Target size={38} className="mx-auto text-gray-400" />
               <h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">
                 No challenges found
               </h2>
-
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                 {challenges.length === 0
                   ? 'There are no active challenges yet. Create one to get started.'
@@ -304,26 +289,13 @@ function ChallengesPage() {
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={challenge.problem_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                        className="inline-flex items-center gap-2 rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
-                      >
-                        LeetCode
-                        <ExternalLink size={15} />
-                      </a>
-
-                      <Link
-                        to={`/challenges/${challenge.id}`}
-                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-                      >
-                        View Details
-                        <ArrowRight size={15} />
-                      </Link>
-                    </div>
+                    <Link
+                      to={`/challenges/${challenge.id}`}
+                      className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+                    >
+                      View Details
+                      <ArrowRight size={15} />
+                    </Link>
                   </div>
                 </div>
               ))}

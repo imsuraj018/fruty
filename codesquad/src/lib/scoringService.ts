@@ -1,8 +1,10 @@
+
 import { supabase } from './supabase'
 
 export interface ScoreEvent {
   id: string
-  submission_id: string
+  submission_id: string | null
+  code_submission_id: string | null
   challenge_id: string
   user_id: string
   awarded_points: number

@@ -1,8 +1,9 @@
 
 import { supabase } from "../lib/supabase";
 
-const API_BASE_URL =
-  import.meta.env.VITE_EXECUTION_API_URL || "http://127.0.0.1:8000";
+const API_BASE_URL = (
+  import.meta.env.VITE_EXECUTION_API_URL || "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
 export interface CodeSubmission {
   id: string;
@@ -31,7 +32,12 @@ export interface SubmissionHistoryResponse {
   count: number;
 }
 
-async function getAuthHeaders() {
+interface ApiErrorResponse {
+  detail?: string;
+  message?: string;
+}
+
+async function getAuthHeaders(): Promise<HeadersInit> {
   const { data, error } = await supabase.auth.getSession();
 
   if (error || !data.session?.access_token) {
@@ -45,11 +51,31 @@ async function getAuthHeaders() {
 }
 
 async function handleResponse<T>(response: Response): Promise<T> {
-  const data = await response.json().catch(() => ({}));
+  const responseText = await response.text();
+
+  let data: T | ApiErrorResponse = {} as T;
+
+  if (responseText) {
+    try {
+      data = JSON.parse(responseText) as T | ApiErrorResponse;
+    } catch {
+      if (!response.ok) {
+        throw new Error(
+          `Server returned an invalid response (${response.status}).`
+        );
+      }
+
+      throw new Error("The server returned an unreadable response.");
+    }
+  }
 
   if (!response.ok) {
+    const errorData = data as ApiErrorResponse;
+
     throw new Error(
-      data.detail || "Unable to retrieve code submissions."
+      errorData.detail ||
+        errorData.message ||
+        `Unable to retrieve code submissions (${response.status}).`
     );
   }
 
@@ -86,6 +112,10 @@ export async function getCodeSubmissionHistory(
 export async function getCodeSubmissionDetails(
   submissionId: string
 ): Promise<CodeSubmissionDetails> {
+  if (!submissionId.trim()) {
+    throw new Error("Submission ID is required.");
+  }
+
   const headers = await getAuthHeaders();
 
   const response = await fetch(

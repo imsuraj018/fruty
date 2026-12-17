@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -23,6 +24,12 @@ function formatDate(date: string) {
     hour: '2-digit',
     minute: '2-digit',
   })
+}
+
+function getSubmissionType(event: ScoreEvent) {
+  return event.code_submission_id
+    ? 'Code Editor Submission'
+    : 'LeetCode Submission'
 }
 
 function ScoreHistoryPage() {
@@ -77,7 +84,7 @@ function ScoreHistoryPage() {
           </h1>
 
           <p className="mt-2 text-gray-500 dark:text-gray-400">
-            Review the points you have earned from accepted submissions.
+            Review points earned from your accepted challenge submissions.
           </p>
         </div>
 
@@ -157,7 +164,7 @@ function ScoreHistoryPage() {
               </h2>
 
               <p className="text-sm text-gray-500 dark:text-gray-400">
-                Your recorded scoring events.
+                Your recorded scoring events from all submission methods.
               </p>
             </div>
           </div>
@@ -171,8 +178,7 @@ function ScoreHistoryPage() {
               </h3>
 
               <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                Complete a challenge and get your submission accepted to earn
-                points.
+                Get a challenge submission accepted to earn points.
               </p>
 
               <Link
@@ -197,6 +203,10 @@ function ScoreHistoryPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-gray-900 dark:text-white">
                         Challenge completed
+                      </p>
+
+                      <p className="mt-1 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                        {getSubmissionType(event)}
                       </p>
 
                       <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
